@@ -59,6 +59,19 @@ månedstak som resten av nattskiftet (`config/budget.json`).
 }
 ```
 
+## API-endepunktene (verifisert mot portalen 28.07.2026)
+
+Portalen (`dof-notices-prod-api.developer.azure-api.net`) er kun dokumentasjon
+og nøkkelutstedelse – selve kallene går til:
+
+- `GET https://api.doffin.no/public/v2/search` – søk/liste over kunngjøringer
+- `GET https://api.doffin.no/public/v2/download/{doffinId}` – full kunngjøring
+  (brukes av utkast-skillen for bedre kontekst)
+
+Begge med header `Ocp-Apim-Subscription-Key: <DOFFIN_API_KEY>`. Parameternavn
+for paginering står i `config/anbud.json` (`pageParam`/`pageSizeParam`) og kan
+justeres uten kodeendring om API-et avviker.
+
 ## Søkekontrakten (offentlig config)
 
 `config/anbud.json` holder de GENERISKE kategoriene (CPV-prefikser for

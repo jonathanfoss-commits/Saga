@@ -27,7 +27,9 @@ function loadCfg() {
   const profil = readJSON(dataPath("anbud", "profil.json"), {});
   /* Profilen kan overstyre søket (privat), men aldri fjerne takene */
   return {
-    apiUrl: cfg.apiUrl, daysBack: cfg.daysBack || 3, pageSize: cfg.pageSize || 100,
+    apiUrl: cfg.apiUrl, downloadUrl: cfg.downloadUrl,
+    pageParam: cfg.pageParam || "page", pageSizeParam: cfg.pageSizeParam || "numHitsPerPage",
+    daysBack: cfg.daysBack || 3, pageSize: cfg.pageSize || 100,
     maxPages: cfg.maxPages || 3, maxScreenPerNight: cfg.maxScreenPerNight || 8,
     maxDraftsPerNight: cfg.maxDraftsPerNight || 2,
     cpvPrefixes: profil.cpvPrefixes || cfg.cpvPrefixes || {},
@@ -79,7 +81,7 @@ async function fetchDoffin(cfg) {
   const cutoff = new Date(Date.now() - cfg.daysBack * 86400000).toISOString().slice(0, 10);
   const out = [];
   for (let page = 1; page <= cfg.maxPages; page++) {
-    const url = cfg.apiUrl + "?page=" + page + "&pageSize=" + cfg.pageSize;
+    const url = cfg.apiUrl + "?" + cfg.pageParam + "=" + page + "&" + cfg.pageSizeParam + "=" + cfg.pageSize;
     const res = await fetch(url, { headers: { "Ocp-Apim-Subscription-Key": process.env.DOFFIN_API_KEY, accept: "application/json" } });
     if (!res.ok) throw new Error("Doffin-API " + res.status + ": " + (await res.text()).slice(0, 200));
     const j = await res.json();
@@ -184,6 +186,16 @@ async function run() {
   return { lines, critical: criticalLines(pipeline), screened, ga };
 }
 
+/* Full kunngjøringstekst (GET /public/v2/download/{doffinId}) gir bedre
+ * utkast; feiler kallet brukes pipeline-dataene alene – aldri en stoppende feil. */
+async function downloadNotice(cfg, id) {
+  if (MOCK || !cfg.downloadUrl || !process.env.DOFFIN_API_KEY) return "";
+  try {
+    const res = await fetch(cfg.downloadUrl + encodeURIComponent(id), { headers: { "Ocp-Apim-Subscription-Key": process.env.DOFFIN_API_KEY, accept: "application/json" } });
+    return res.ok ? (await res.text()).slice(0, 6000) : "";
+  } catch { return ""; }
+}
+
 /* Skill 2 (mandat: utkast): fullt tilbudsutkast KUN for eier-klarsignal.
  * Utkastet er til gjennomgang – pris og levering er alltid eierens handling. */
 async function drafts() {
@@ -192,11 +204,12 @@ async function drafts() {
   const ready = (pipeline.items || []).filter((i) => i.status === "klarsignal").slice(0, cfg.maxDraftsPerNight);
   const lines = [];
   for (const i of ready) {
+    const fullText = await downloadNotice(cfg, i.id);
     const { text } = await llm({
       agent: "anbud-utkast",
       maxTokens: 3500,
       system: `Du er SAGAs anbudsskriver. Skriv et strukturert tilbudsutkast på norsk med seksjonene: Sammendrag, Forståelse av oppdraget, Løsningsforslag, Gjennomføring og fremdrift, Team og referanser, Spørsmål til oppdragsgiver, Sjekkliste før levering. Marker alt du ikke vet som [FYLL INN]. Pris skrives ALDRI – sett [EIER: pris settes av deg]. Vær konkret og nøktern; ingen påstander uten dekning i profilen.`,
-      user: `LEVERANDØRPROFIL:\n${profileText(cfg.profil)}\n\nANBUDET:\n${JSON.stringify({ id: i.id, title: i.title, buyer: i.buyer, deadline: i.deadline, cpv: i.cpv, description: i.description, url: i.url }, null, 1)}\n\nTilbudsutkastet:`,
+      user: `LEVERANDØRPROFIL:\n${profileText(cfg.profil)}\n\nANBUDET:\n${JSON.stringify({ id: i.id, title: i.title, buyer: i.buyer, deadline: i.deadline, cpv: i.cpv, description: i.description, url: i.url }, null, 1)}${fullText ? "\n\nFULL KUNNGJØRING (utdrag fra Doffin):\n" + fullText : ""}\n\nTilbudsutkastet:`,
       mockText: `# Sammendrag\nTEST-utkast for «${i.title}». [FYLL INN]\n\n# Pris\n[EIER: pris settes av deg]`,
     });
     writeJSON(dataPath("anbud", "utkast", i.id + ".json"), {

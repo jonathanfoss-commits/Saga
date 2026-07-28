@@ -1,7 +1,10 @@
 {
   "schema": 1,
-  "comment": "Anbudsradaren (agents/anbud.js): søkekontrakt mot Doffins offentlige API. Dette er GENERISKE bransjekategorier (CPV-prefikser) og søkeparametre – aldri forretningsdata. Den PRIVATE anbudsprofilen (firmabeskrivelse, referanser, egne CPV-/nøkkelordoverstyringer) ligger i sannhetslaget: saga-data/data/anbud/profil.json. API-nøkkel: gratis abonnement fra https://dof-notices-prod-api.developer.azure-api.net/ → secret DOFFIN_API_KEY i kode-repoet. Uten nøkkel sier morgenbriefen ærlig fra – aldri en stille feil.",
-  "apiUrl": "https://dof-notices-prod-api.developer.azure-api.net/public/v1/notices/search",
+  "comment": "Anbudsradaren (agents/anbud.js): søkekontrakt mot Doffins offentlige API (verifisert mot API-portalen 28.07.2026: kallene går til api.doffin.no/public/v2/*, portalen dof-notices-prod-api.developer.azure-api.net er kun dokumentasjon + nøkkelutstedelse). Dette er GENERISKE bransjekategorier (CPV-prefikser) og søkeparametre – aldri forretningsdata. Den PRIVATE anbudsprofilen (firmabeskrivelse, referanser, egne CPV-/nøkkelordoverstyringer) ligger i sannhetslaget: saga-data/data/anbud/profil.json. API-nøkkel: gratis abonnement fra portalen → secret DOFFIN_API_KEY i kode-repoet. Uten nøkkel sier morgenbriefen ærlig fra – aldri en stille feil.",
+  "apiUrl": "https://api.doffin.no/public/v2/search",
+  "downloadUrl": "https://api.doffin.no/public/v2/download/",
+  "pageParam": "page",
+  "pageSizeParam": "numHitsPerPage",
   "daysBack": 3,
   "pageSize": 100,
   "maxPages": 3,
