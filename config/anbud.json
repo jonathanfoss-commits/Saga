@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "comment": "Anbudsradaren (agents/anbud.js): søkekontrakt mot Doffins offentlige API. Dette er GENERISKE bransjekategorier (CPV-prefikser) og søkeparametre – aldri forretningsdata. Den PRIVATE anbudsprofilen (firmabeskrivelse, referanser, egne CPV-/nøkkelordoverstyringer) ligger i sannhetslaget: saga-data/data/anbud/profil.json. API-nøkkel: gratis abonnement fra https://dof-notices-prod-api.developer.azure-api.net/ → secret DOFFIN_API_KEY i kode-repoet. Uten nøkkel sier morgenbriefen ærlig fra – aldri en stille feil.",
+  "apiUrl": "https://dof-notices-prod-api.developer.azure-api.net/public/v1/notices/search",
+  "daysBack": 3,
+  "pageSize": 100,
+  "maxPages": 3,
+  "maxScreenPerNight": 8,
+  "maxDraftsPerNight": 2,
+  "cpvPrefixes": {
+    "IT/digitalisering": ["72", "48"],
+    "Design/kommunikasjon/reklame": ["793", "798", "7993"],
+    "Film/foto/medieproduksjon": ["921", "922", "79961"],
+    "Rådgivning/konsulent": ["794", "730", "731", "732", "735"]
+  },
+  "keywords": ["nettside", "nettsted", "app", "digital", "design", "grafisk", "kommunikasjon", "kampanje", "innhold", "film", "video", "foto", "animasjon", "rådgivning", "strategi", "konsulent", "utvikling"]
+}

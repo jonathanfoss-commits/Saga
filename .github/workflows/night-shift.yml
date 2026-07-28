@@ -64,6 +64,7 @@ jobs:
         if: steps.cfg.outputs.hasToken == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DOFFIN_API_KEY: ${{ secrets.DOFFIN_API_KEY }}  # valgfri: anbudsradaren sier ærlig fra i briefen om den mangler
           DATA_DIR: ${{ github.workspace }}/_data/data
           SYNC_FILE: ${{ github.workspace }}/_data/factory-data.json
         run: node agents/night-shift.js

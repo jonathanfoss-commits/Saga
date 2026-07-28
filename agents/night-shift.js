@@ -54,6 +54,8 @@ async function run() {
       { name: "cfo", mandate: "rapportering", run: () => require("./cfo").run() },
       { name: "styremøte", mandate: "analyse", run: () => require("./board-meeting").run() },
       { name: "radar", mandate: "research", run: () => require("./radar").run() },
+      { name: "anbudsradar", mandate: "research", run: () => require("./anbud").run() },
+      { name: "anbudsutkast", mandate: "utkast", run: () => require("./anbud").drafts() },
       { name: "agenda", mandate: "rapportering", run: (ctx) => require("./agenda").run(ctx) },
       { name: "domenevakt", mandate: "research", run: (ctx) => require("./domain-watch").run(ctx) },
       { name: "beslutningsjournal", mandate: "rapportering", run: () => require("./decision-review").run() },
@@ -85,6 +87,9 @@ async function run() {
       .filter(Boolean);
     const pnlStatus = shaped(r["cfo"], "totals", null);
     const agenda = shaped(r["agenda"], "lines", { lines: [], open: 0 });
+    const anbud = shaped(r["anbudsradar"], "lines", { lines: [], critical: [] });
+    const anbudUtkast = shaped(r["anbudsutkast"], "lines", { lines: [] });
+    const anbudLines = [...(anbudUtkast.lines || []), ...(anbud.lines || [])];
     const domains = shaped(r["domenevakt"], "lines", { lines: [] });
     const review = shaped(r["beslutningsjournal"], "lines", { lines: [] });
     const goals = shaped(r["mål-treet"], "lines", { lines: [] });
@@ -105,12 +110,14 @@ async function run() {
       ...(agenda.lines.length ? [{ title: "Agenda", lines: agenda.lines }] : []),
       ...(check.violations.length ? [{ title: "Grunnlovsjekk", lines: policyLines.slice(0, 6) }] : []),
       ...(domains.lines && domains.lines.length ? [{ title: "Domenevakten", lines: domains.lines }] : []),
+      ...(anbud.critical && anbud.critical.length ? [{ title: "Anbudsfrister", lines: anbud.critical }] : []),
     ];
     const full = [
       ...(justEnded ? [{ title: "Velkommen tilbake", lines: [`${justEnded === "ferie" ? "Ferien" : "Fokusperioden"} er over – dette er full brief igjen. Hendelsesloggen har alt fra perioden.`] }] : []),
       ...(agenda.lines.length ? [{ title: "Agenda", lines: agenda.lines }] : [{ title: "Agenda", lines: [`Ingen frister i dag/i morgen (${agenda.open || 0} åpne poster).`] }]),
       { title: "Styremøtet", lines: plain(board.protocol || board.note).slice(0, 8) },
       { title: "Radar", lines: plain(radar.findings).slice(0, 6) },
+      ...(anbudLines.length ? [{ title: "Anbud (Doffin)", lines: [...(anbud.critical || []), ...anbudLines].slice(0, 8) }] : []),
       { title: "Grunnlovsjekk", lines: policyLines.slice(0, 6) },
       { title: "CFO", lines: cfoLines },
       { title: "Mål-treet", lines: goals.lines || [] },
@@ -134,9 +141,14 @@ async function run() {
             agenda.lines.length ? `${agenda.lines.length} frist${agenda.lines.length > 1 ? "er" : ""} i agendaen` : null,
           ].filter(Boolean).join(" · ") || "Natten var stille – styret mangler synkede data",
       sections: dayMode !== "normal" ? critical : full,
-      actions: board.projects || board.companies
-        ? [{ title: "Les protokollen og radar-funnene – godkjenn/avvis i appen", why: "Agentene beslutter aldri på dine vegne." }]
-        : [{ title: "Kjør «Synk nå (push)» under System – mot det PRIVATE datarepoet", why: "Uten synkede data har nattskiftet ingenting å vurdere." }],
+      actions: [
+        ...(board.projects || board.companies
+          ? [{ title: "Les protokollen og radar-funnene – godkjenn/avvis i appen", why: "Agentene beslutter aldri på dine vegne." }]
+          : [{ title: "Kjør «Synk nå (push)» under System – mot det PRIVATE datarepoet", why: "Uten synkede data har nattskiftet ingenting å vurdere." }]),
+        ...(anbud.ga || (anbudUtkast.lines || []).length
+          ? [{ title: "Anbud venter på deg: gi klarsignal eller les utkast (Kommando → Anbud)", why: "Utkast lages kun etter ditt klarsignal, og levering/pris er alltid din handling." }]
+          : []),
+      ],
       costs: { estimateNok: Math.round((monthSpentNok() - spentBefore) * 10) / 10, monthNok: Math.round(monthSpentNok() * 10) / 10, capNok: budget().monthlyCapNok },
     };
     logEvent("natt:ferdig", brief.headline, { sections: brief.sections.length, dayMode });

@@ -301,6 +301,80 @@ async function renderAgenda() {
   el.querySelectorAll("[data-ag-dismiss]").forEach((b) => { b.onclick = () => close(b.dataset.agDismiss, "avvist"); });
 }
 
+/* Anbud (Doffin-radaren): nattens vurderte anbud fra sannhetslagets
+ * data/anbud/pipeline.json – samme lastemønster som agendaen. Eier-gaten bor
+ * HER: klarsignal/avvis skrives tilbake via Truth, og først etter klarsignal
+ * lager nattskiftet utkast. Levering og pris er alltid eierens handling. */
+let anbudCache = null, anbudFetched = false;
+async function renderAnbud() {
+  const el = $("ccAnbud");
+  if (!el) return;
+  if (!anbudFetched) {
+    anbudFetched = true;
+    el.innerHTML = `<div class="skel" aria-hidden="true"><div class="bar"></div><div class="bar w60"></div><div class="bar w35"></div></div>`;
+    const s = window.CF.Sync.status();
+    if (s.configured) {
+      try {
+        const f = await window.CF.Gh.getFile(s.repo, "data/anbud/pipeline.json", window.CF.Sync.config().branch || "main");
+        if (f) anbudCache = JSON.parse(f.content);
+      } catch { /* tom tilstand under */ }
+    }
+    if (!anbudCache) {
+      try {
+        const r = await fetch("data/anbud/pipeline.json", { cache: "no-store" });
+        if (r.ok) anbudCache = await r.json();
+      } catch { /* offline/lokalt uten data */ }
+    }
+  }
+  const open = ((anbudCache && anbudCache.items) || []).filter((i) => ["vurdert", "klarsignal", "utkast_klart"].includes(i.status))
+    .sort((a, b) => (a.deadline || "9999") < (b.deadline || "9999") ? -1 : 1);
+  if (!open.length) {
+    el.innerHTML = `<div class="panel muted">Ingen åpne anbud. Anbudsradaren søker Doffin hver natt (krever secret <b>DOFFIN_API_KEY</b> i kode-repoet – gratis nøkkel, se docs/anbud.md). Funn vurderes med go/no-go og venter her på ditt klarsignal.</div>`;
+    return;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const soon = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  el.innerHTML = open.slice(0, 8).map((i) => {
+    const sev = i.deadline && i.deadline <= soon ? (i.deadline <= today ? "sev0" : "sev1") : "sev2";
+    const badge = i.anbefaling === "GÅ" ? "h" : i.anbefaling === "DROPP" ? "test" : "est";
+    const state = i.status === "klarsignal" ? " · klarsignal gitt – utkast kommer i natt" : i.status === "utkast_klart" ? " · utkast klart" : "";
+    return `<div class="alert ${sev}"><div>
+      <div class="p"><a href="${esc(i.url || "#")}" target="_blank" rel="noopener">${esc(i.title)}</a> <span class="badge ${badge}">${esc(i.anbefaling || "?")}${i.score != null ? " " + esc(String(i.score)) : ""}</span></div>
+      <div class="t">${esc(i.buyer || "ukjent oppdragsgiver")} · frist ${esc(i.deadline || "ukjent")}${state}</div>
+      <div class="d">${esc(i.hvorfor || "")}</div>
+      <div class="d" id="anbudDraft-${esc(i.id)}" hidden></div></div>
+      <div class="actions">${i.status === "vurdert" ? `<button class="small" data-an-go="${esc(i.id)}">✅ Klarsignal (eier)</button>` : ""}${i.status === "utkast_klart" ? `<button class="small" data-an-draft="${esc(i.id)}">📄 Vis utkast</button><button class="small" data-an-done="${esc(i.id)}">✓ Levert (eier)</button>` : ""}<button class="small" data-an-reject="${esc(i.id)}">✕ Avvis</button></div>
+    </div>`;
+  }).join("");
+  const setStatus = async (id, status, stamp) => {
+    try {
+      anbudCache = await window.CF.Truth.update("data/anbud/pipeline.json", (j) => {
+        const it = ((j || {}).items || []).find((x) => x.id === id);
+        if (it) { it.status = status; it[stamp] = new Date().toISOString(); j.updatedAt = it[stamp]; }
+        return j || { schema: 1, items: [] };
+      }, "anbud: " + status + " " + id);
+      renderAnbud();
+    } catch (e) { alert("Feil: " + e.message); }
+  };
+  el.querySelectorAll("[data-an-go]").forEach((b) => { b.onclick = () => setStatus(b.dataset.anGo, "klarsignal", "klarsignalAt"); });
+  el.querySelectorAll("[data-an-reject]").forEach((b) => { b.onclick = () => setStatus(b.dataset.anReject, "avvist", "avvistAt"); });
+  el.querySelectorAll("[data-an-done]").forEach((b) => { b.onclick = () => setStatus(b.dataset.anDone, "levert", "levertAt"); });
+  el.querySelectorAll("[data-an-draft]").forEach((b) => {
+    b.onclick = async () => {
+      const box = $("anbudDraft-" + b.dataset.anDraft);
+      if (!box) return;
+      if (!box.hidden) { box.hidden = true; return; }
+      box.hidden = false; box.textContent = "Henter utkastet …";
+      try {
+        const s = window.CF.Sync.status();
+        const f = s.configured ? await window.CF.Gh.getFile(s.repo, "data/anbud/utkast/" + b.dataset.anDraft + ".json", window.CF.Sync.config().branch || "main") : null;
+        const d = f ? JSON.parse(f.content) : null;
+        box.textContent = d ? (d.note + "\n\n" + d.text) : "Fant ikke utkastet i sannhetslaget (data/anbud/utkast/).";
+      } catch (e) { box.textContent = "Feil: " + e.message; }
+    };
+  });
+}
+
 /* Tenkelaget: vaultens kveldsfeed (beslutninger, Etterpå, relasjoner, møter,
  * rytme) – les-only fra vault-repoet via Think (kontrakt: vaultens
  * «50 Ressurser/SAGA-integrasjon.md»). Ingen lokal fallback, i motsetning til
@@ -360,6 +434,7 @@ async function renderThink() {
 function renderCommand() {
   renderBrief();
   renderAgenda();
+  renderAnbud();
   renderThink();
   renderCompanies();
   renderOwnerQueue();

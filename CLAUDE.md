@@ -19,8 +19,9 @@ data lives in the PRIVATE repo `jonathanfoss-commits/saga-data`.
 - `index.html` + `os/` — SAGA OS shell (command front page, dock, approvals, UI)
 - `core/` — engines: `saga-core.js` (bridge), `factory.js`, `aeis.js` (board), `chat.js`
 - `board/`, `assistant/` — fullscreen board UI; phone PWA assistant
-- `agents/` — night-shift agents (CFO, radar, weekly, goals, …); `agents/lib/common.js`
-  enforces budget cap and kill switch
+- `agents/` — night-shift agents (CFO, radar, anbud/Doffin, weekly, goals, …);
+  `agents/lib/common.js` enforces budget cap and kill switch; `agents/anbud.js`
+  needs optional secret `DOFFIN_API_KEY` (see docs/anbud.md)
 - `config/budget.json` — hard monthly AI cost cap (200 NOK); creating a file
   `config/KILL_SWITCH` stops all agents
 - `tools/saga-cli.js` — the `saga improve` CLI; `tools/constitution-check.js`
